@@ -1,15 +1,17 @@
-import jwt
 from acl import acl, db
 from acl.acl import ACL
+from acl.jwt_auth import TokenError, verify_authorization_header
 
 def get_access(request):
-    if not request.headers.get('Authorization'):
+    if "jwt" in request.query_params:
         return None
-    encoded_token = request.headers.get('Authorization')
-    encoded_token = encoded_token.split(" ")[1]
-    # Verification is performed by kong (reverse proxy), 
-    # therefore token is not verified for a second time so that the secret is only stored there.
-    result = jwt.decode(encoded_token, options={"verify_signature": False})
+    authorization = request.headers.get('Authorization')
+    if not authorization:
+        return None
+    try:
+        result = verify_authorization_header(authorization)
+    except TokenError:
+        return None
 
     # Get ACL and return result
     return get_acl_for_user_id(result["email"])
